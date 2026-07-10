@@ -1,7 +1,6 @@
 import 'package:camera/camera.dart';
 
 typedef FrameCallback = void Function({
-  required bool   isOn,
   required double brightness,
 });
 
@@ -133,7 +132,8 @@ class CameraService {
       }
 
       final normalised = (brightness / 255.0).clamp(0.0, 1.0);
-      onFrame(isOn: isOn, brightness: normalised);
+      // Pulse state is delivered via [onTransition], not the frame meter.
+      onFrame(brightness: normalised);
 
       // Detect state transitions and measure duration.
       final now = DateTime.now().millisecondsSinceEpoch;

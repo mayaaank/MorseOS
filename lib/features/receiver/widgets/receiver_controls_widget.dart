@@ -14,15 +14,23 @@ class ReceiverControlsWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<ReceiverBloc, ReceiverState>(
       builder: (context, state) {
-        final isScanning = state.model.status == ReceiverStatus.scanning;
-        final hasContent = state.model.hasContent;
-        final canClear   = hasContent ||
-            state.model.status == ReceiverStatus.stopped;
+        final isScanning  = state.model.status == ReceiverStatus.scanning;
+        final hasContent  = state.model.hasContent;
+        final canClear    = hasContent || state.model.status == ReceiverStatus.stopped;
+        final speedLabel  = state.model.detectedSpeedLabel;
 
         return Column(
           children: [
             _ReceiverStatusStrip(state: state),
             const SizedBox(height: 10),
+
+            // Detected speed chip (Phase 4) — shown after calibration
+            if (speedLabel.isNotEmpty && !state.model.isCalibrating) ...[
+              _SpeedChip(label: speedLabel),
+              const SizedBox(height: 10),
+            ],
+
+            // Main button row: Start/Stop + Calibrate + Clear
             Row(
               children: [
                 Expanded(
@@ -36,6 +44,15 @@ class ReceiverControlsWidget extends StatelessWidget {
                     },
                   ),
                 ),
+                // Calibrate button (Phase 4) — only while scanning
+                if (isScanning && !state.model.isCalibrating) ...[
+                  const SizedBox(width: 8),
+                  _CalibrateButton(
+                    onTap: () => context
+                        .read<ReceiverBloc>()
+                        .add(const CalibrationStarted()),
+                  ),
+                ],
                 const SizedBox(width: 8),
                 _ClearButton(
                   active: canClear,
@@ -54,6 +71,8 @@ class ReceiverControlsWidget extends StatelessWidget {
   }
 }
 
+// ── Status strip with decoder confidence chip (Phase 3) ──────────────────────
+
 class _ReceiverStatusStrip extends StatelessWidget {
   final ReceiverState state;
   const _ReceiverStatusStrip({required this.state});
@@ -62,6 +81,8 @@ class _ReceiverStatusStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final confidence = state.model.decoderConfidence;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
@@ -73,18 +94,48 @@ class _ReceiverStatusStrip extends StatelessWidget {
         children: [
           _LiveDot(live: _isLive),
           const SizedBox(width: 8),
-          Text(
-            state.model.statusMessage,
-            style: GoogleFonts.jetBrainsMono(
-              fontSize: 10,
-              color:    _isLive
-                  ? AppColors.textSecondary
-                  : AppColors.textMuted,
+          Expanded(
+            child: Text(
+              state.model.statusMessage,
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 10,
+                color:    _isLive
+                    ? AppColors.textSecondary
+                    : AppColors.textMuted,
+              ),
+              overflow: TextOverflow.ellipsis,
             ),
           ),
-          const Spacer(),
+          // Decoder confidence chip (Phase 3)
+          if (_isLive && confidence > 0) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color:        confidence > 0.6
+                    ? AppColors.accentDim
+                    : AppColors.surface,
+                borderRadius: BorderRadius.circular(4),
+                border:       Border.all(
+                  color: confidence > 0.6
+                      ? AppColors.accentBorder
+                      : AppColors.border,
+                ),
+              ),
+              child: Text(
+                '${(confidence * 100).round()}%',
+                style: GoogleFonts.jetBrainsMono(
+                  fontSize: 8,
+                  color:    confidence > 0.6
+                      ? AppColors.accent
+                      : AppColors.textMuted,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(width: 8),
           SizedBox(
-            width: 80,
+            width: 60,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(2),
               child: LinearProgressIndicator(
@@ -105,8 +156,42 @@ class _ReceiverStatusStrip extends StatelessWidget {
   }
 }
 
-// Identical implementation to TransmissionControlsWidget._LiveDot —
-// kept local to this widget file to avoid coupling across features.
+// ── Speed chip (Phase 4) ──────────────────────────────────────────────────────
+
+class _SpeedChip extends StatelessWidget {
+  final String label;
+  const _SpeedChip({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width:   double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color:        AppColors.accentDim,
+        borderRadius: BorderRadius.circular(8),
+        border:       Border.all(color: AppColors.accentBorder),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.speed_rounded, size: 12, color: AppColors.accent),
+          const SizedBox(width: 8),
+          Text(
+            'SPEED LOCKED · $label',
+            style: GoogleFonts.jetBrainsMono(
+              fontSize:      9,
+              color:         AppColors.accent,
+              letterSpacing: 0.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Live dot animation ────────────────────────────────────────────────────────
+
 class _LiveDot extends StatefulWidget {
   final bool live;
   const _LiveDot({required this.live});
@@ -153,10 +238,11 @@ class _LiveDotState extends State<_LiveDot>
   }
 }
 
+// ── Start / Stop button ───────────────────────────────────────────────────────
+
 class _PrimaryButton extends StatelessWidget {
   final bool         isScanning;
   final VoidCallback onTap;
-
   const _PrimaryButton({required this.isScanning, required this.onTap});
 
   @override
@@ -167,7 +253,7 @@ class _PrimaryButton extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: isScanning
+          color:        isScanning
               ? const Color(0xFF1C2010)
               : AppColors.accent,
           borderRadius: BorderRadius.circular(12),
@@ -205,6 +291,35 @@ class _PrimaryButton extends StatelessWidget {
     );
   }
 }
+
+// ── Calibrate button (Phase 4) ────────────────────────────────────────────────
+
+class _CalibrateButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _CalibrateButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 50, width: 50,
+        decoration: BoxDecoration(
+          color:        AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border:       Border.all(color: AppColors.accentBorder),
+        ),
+        child: const Icon(
+          Icons.tune_rounded,
+          size:  18,
+          color: AppColors.accent,
+        ),
+      ),
+    );
+  }
+}
+
+// ── Clear button ──────────────────────────────────────────────────────────────
 
 class _ClearButton extends StatelessWidget {
   final bool          active;

@@ -1,11 +1,11 @@
 name: morseos
 description: "MorseOS — Offline Morse code signal transmitter and receiver."
-publish_to: 'none'
+publish_to: "none"
 
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: ">=3.0.0 <4.0.0"
 
 dependencies:
   flutter:
@@ -13,19 +13,23 @@ dependencies:
 
   # State management
   flutter_bloc: ^8.1.5
-  equatable:    ^2.0.5
+  equatable: ^2.0.5
 
   # Transmitter hardware
-  torch_light:   ^1.0.0
-  just_audio:    ^0.9.38
+  torch_light: ^1.0.0
+  just_audio: ^0.9.38
   path_provider: ^2.1.3
 
   # UI
   google_fonts: ^6.2.1
 
-  # Receiver hardware
+  # Receiver
   camera: ^0.12.0+1
-  permission_handler: ^12.0.1
+  permission_handler: ^11.3.1
+  record: ^6.2.0
+
+  # Utilities (Phase 4)
+  share_plus: ^10.1.2
 
 dev_dependencies:
   flutter_test:

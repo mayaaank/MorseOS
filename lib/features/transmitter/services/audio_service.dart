@@ -6,7 +6,9 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 
 class AudioService {
-  final AudioPlayer _player = AudioPlayer();
+  /// Lazily created so test doubles can subclass without spinning up a
+  /// platform [AudioPlayer] at construction time.
+  AudioPlayer? _player;
 
   static const int    _sampleRate = 44100;
   static const double _frequency  = 700.0;  // standard Morse tone (Hz)
@@ -14,6 +16,8 @@ class AudioService {
   static const int    _fadeMs     = 8;       // anti-click fade in/out
 
   String? _tmpPath;
+
+  AudioPlayer get _playerOrCreate => _player ??= AudioPlayer();
 
   /// Play a beep of [durationMs] milliseconds.
   /// Writes a fresh WAV file each call so duration is exact.
@@ -23,9 +27,9 @@ class AudioService {
       final path  = await _writeTmp(bytes);
 
       // Stop any currently playing audio first
-      await _player.stop();
-      await _player.setFilePath(path);
-      await _player.play();
+      await _playerOrCreate.stop();
+      await _playerOrCreate.setFilePath(path);
+      await _playerOrCreate.play();
     } catch (e) {
       // Silently swallow — transmission continues even if audio fails
     }
@@ -33,13 +37,14 @@ class AudioService {
 
   Future<void> stop() async {
     try {
-      await _player.stop();
+      await _player?.stop();
     } catch (_) {}
   }
 
   Future<void> dispose() async {
     try {
-      await _player.dispose();
+      await _player?.dispose();
+      _player = null;
       // Clean up temp file
       if (_tmpPath != null) {
         final f = File(_tmpPath!);

@@ -68,6 +68,12 @@ class _StatusStrip extends StatelessWidget {
   const _StatusStrip({required this.state});
 
   String get _statusText {
+    final banner = state.model.bannerMessage;
+    if (banner.isNotEmpty &&
+        (state.model.status == TransmissionStatus.idle ||
+            state.model.status == TransmissionStatus.done)) {
+      return banner;
+    }
     switch (state.model.status) {
       case TransmissionStatus.idle:         return 'READY';
       case TransmissionStatus.transmitting: return 'TX · TRANSMITTING';
@@ -78,6 +84,8 @@ class _StatusStrip extends StatelessWidget {
 
   bool get _isLive =>
       state.model.status == TransmissionStatus.transmitting;
+
+  bool get _isBlocked => state.model.bannerMessage.isNotEmpty && !_isLive;
 
   @override
   Widget build(BuildContext context) {
@@ -92,14 +100,22 @@ class _StatusStrip extends StatelessWidget {
         children: [
           _LiveDot(live: _isLive),
           const SizedBox(width: 8),
-          Text(
-            _statusText,
-            style: GoogleFonts.jetBrainsMono(
-              fontSize:   10,
-              color:      _isLive ? AppColors.textSecondary : AppColors.textMuted,
+          Expanded(
+            child: Text(
+              _statusText,
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 10,
+                color: _isBlocked
+                    ? AppColors.errorRed
+                    : (_isLive
+                        ? AppColors.textSecondary
+                        : AppColors.textMuted),
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
-          const Spacer(),
+          const SizedBox(width: 8),
           SizedBox(
             width: 80,
             child: ClipRRect(

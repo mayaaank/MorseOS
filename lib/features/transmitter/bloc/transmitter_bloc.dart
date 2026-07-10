@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/hardware/audio_session_mutex.dart';
 import '../models/transmission_mode.dart';
 import '../models/transmitter_state_model.dart';
 import '../services/morse_converter.dart';
@@ -9,12 +10,21 @@ import 'transmitter_event.dart';
 import 'transmitter_state.dart';
 
 class TransmitterBloc extends Bloc<TransmitterEvent, TransmitterState> {
-  final TorchService _torch = TorchService();
-  final AudioService _audio = AudioService();
-  late final TransmissionEngine _engine;
+  late final TransmissionController _engine;
+  AudioService? _ownedAudio;
 
-  TransmitterBloc() : super(TransmitterState.initial()) {
-    _engine = TransmissionEngine(_torch, _audio);
+  /// Production constructor owns torch + audio hardware.
+  ///
+  /// Pass [engine] in tests to avoid constructing platform audio/torch plugins.
+  TransmitterBloc({TransmissionController? engine})
+      : super(TransmitterState.initial()) {
+    if (engine != null) {
+      _engine = engine;
+    } else {
+      final torch = TorchService();
+      _ownedAudio = AudioService();
+      _engine = TransmissionEngine(torch, _ownedAudio!);
+    }
 
     on<TextChanged>            (_onTextChanged);
     on<ModeChanged>            (_onModeChanged);
@@ -59,12 +69,27 @@ class TransmitterBloc extends Bloc<TransmitterEvent, TransmitterState> {
     final result = MorseConverter.toSignals(text, state.model.speed);
     if (result.signals.isEmpty) return;
 
+    final needsAudio = state.mode == TransmissionMode.beep ||
+        state.mode == TransmissionMode.both;
+    // Reverse interlock: block beep/both while mic RX holds the session.
+    if (needsAudio && AudioSessionMutex.instance.isRxAudioActive) {
+      emit(state.copyWith(
+        model: state.model.copyWith(
+          status: TransmissionStatus.idle,
+          bannerMessage:
+              'Mic receiver is active. Stop RX scanning before audio TX.',
+        ),
+      ));
+      return;
+    }
+
     emit(state.copyWith(
       model: state.model.copyWith(
         status:           TransmissionStatus.transmitting,
         totalSignals:     result.signals.length,
         completedSignals: 0,
         clearActivePosition: true,
+        clearBanner:      true,
       ),
       positionMap: result.positionMap,
     ));
@@ -136,7 +161,7 @@ class TransmitterBloc extends Bloc<TransmitterEvent, TransmitterState> {
   @override
   Future<void> close() async {
     _engine.cancel();
-    await _audio.dispose();
+    await _ownedAudio?.dispose();
     return super.close();
   }
 }

@@ -11,6 +11,8 @@ class TransmitterStateModel {
   final int                  completedSignals;
   final double               speed;
   final ActiveLetterPosition? activePosition; // null when idle/done
+  /// One-shot UI hint (e.g. reverse interlock block). Empty when clear.
+  final String               bannerMessage;
 
   const TransmitterStateModel({
     this.inputText         = '',
@@ -20,6 +22,7 @@ class TransmitterStateModel {
     this.completedSignals  = 0,
     this.speed             = MorseTimings.defSpeed,
     this.activePosition,
+    this.bannerMessage     = '',
   });
 
   double get progress =>
@@ -43,6 +46,8 @@ class TransmitterStateModel {
     double?               speed,
     ActiveLetterPosition? activePosition,
     bool                  clearActivePosition = false,
+    String?               bannerMessage,
+    bool                  clearBanner         = false,
   }) {
     return TransmitterStateModel(
       inputText:        inputText        ?? this.inputText,
@@ -54,6 +59,9 @@ class TransmitterStateModel {
       activePosition:   clearActivePosition
           ? null
           : (activePosition ?? this.activePosition),
+      bannerMessage:    clearBanner
+          ? ''
+          : (bannerMessage ?? this.bannerMessage),
     );
   }
 }

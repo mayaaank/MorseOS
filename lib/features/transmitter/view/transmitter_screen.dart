@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
-import '../bloc/transmitter_bloc.dart';
 import '../widgets/message_input_widget.dart';
 import '../widgets/morse_preview_widget.dart';
 import '../widgets/mode_toggle_widget.dart';
@@ -11,15 +9,13 @@ import '../widgets/speed_slider_widget.dart';
 import '../widgets/metrics_widget.dart';
 import '../widgets/transmission_controls_widget.dart';
 
+/// TX tab body. Expects a [TransmitterBloc] from an ancestor (see [AppShell]).
 class TransmitterScreen extends StatelessWidget {
   const TransmitterScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => TransmitterBloc(),
-      child: const _TransmitterView(),
-    );
+    return const _TransmitterView();
   }
 }
 
